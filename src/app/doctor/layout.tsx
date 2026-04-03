@@ -1,0 +1,127 @@
+'use client';
+
+/**
+ * @fileoverview Doctor dashboard layout with sidebar navigation.
+ * Protects routes — redirects unauthenticated or patient users.
+ */
+
+import React, { useEffect } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useAuth } from '@/contexts/AuthContext';
+import { signOutUser } from '@/services/auth.service';
+import { UserRole } from '@/types';
+import { cn, getInitials } from '@/lib/utils';
+import {
+  Heart,
+  LayoutDashboard,
+  Calendar,
+  Users,
+  Upload,
+  LogOut,
+} from 'lucide-react';
+
+const NAV_ITEMS = [
+  { href: '/doctor/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
+  { href: '/doctor/appointments', label: 'Appointments', icon: <Calendar size={18} /> },
+  { href: '/doctor/patients', label: 'Patients', icon: <Users size={18} /> },
+  { href: '/doctor/upload', label: 'Upload Records', icon: <Upload size={18} /> },
+];
+
+/**
+ * Doctor layout — wraps all doctor pages with sidebar navigation and auth guard.
+ *
+ * @param children - Page content
+ */
+export default function DoctorLayout({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { firebaseUser, userProfile, loading } = useAuth();
+
+  useEffect(() => {
+    if (!loading) {
+      if (!firebaseUser) {
+        router.replace('/');
+      } else if (userProfile && userProfile.role !== UserRole.DOCTOR) {
+        router.replace('/patient/dashboard');
+      }
+    }
+  }, [firebaseUser, userProfile, loading, router]);
+
+  const handleSignOut = async () => {
+    await signOutUser();
+    router.replace('/');
+  };
+
+  if (loading || !userProfile) {
+    return (
+      <div
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}
+        role="status"
+        aria-label="Loading doctor portal"
+      >
+        <div className="spinner" aria-hidden="true" />
+        <span className="sr-only">Loading…</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="dashboard-layout">
+      <aside className="sidebar" aria-label="Doctor navigation" style={{ background: 'linear-gradient(180deg, #0A1628 0%, #1E3A5F 100%)' }}>
+        <div className="sidebar-logo">
+          <Heart size={20} color="var(--color-accent-light)" fill="var(--color-accent-light)" aria-hidden="true" />
+          {' '}Heal<span>Point</span>
+        </div>
+        <nav className="sidebar-nav" aria-label="Main navigation">
+          <ul role="list" style={{ listStyle: 'none' }}>
+            {NAV_ITEMS.map((item) => (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  className={cn('sidebar-link', pathname === item.href && 'active')}
+                  aria-current={pathname === item.href ? 'page' : undefined}
+                >
+                  <span aria-hidden="true">{item.icon}</span>
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="sidebar-footer">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+            <div
+              style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--color-blue)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.875rem', fontWeight: 700, flexShrink: 0 }}
+              aria-hidden="true"
+            >
+              {getInitials(userProfile.displayName)}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <p style={{ fontSize: '0.875rem', fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                Dr. {userProfile.displayName}
+              </p>
+              <p style={{ fontSize: '0.75rem', color: 'rgb(255 255 255 / 0.6)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {userProfile.email}
+              </p>
+            </div>
+          </div>
+          <button
+            className="sidebar-link"
+            onClick={handleSignOut}
+            aria-label="Sign out of HealPoint"
+            style={{ width: '100%', border: 'none', cursor: 'pointer', background: 'transparent' }}
+            type="button"
+          >
+            <LogOut size={18} aria-hidden="true" />
+            Sign Out
+          </button>
+        </div>
+      </aside>
+
+      <main className="dashboard-main" id="main-content" tabIndex={-1}>
+        {children}
+      </main>
+    </div>
+  );
+}
