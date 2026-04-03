@@ -133,6 +133,7 @@ export default function BookingModal({ doctor, onClose }: BookingModalProps) {
     setSubmitting(true);
     try {
       await book(doctor.uid, doctor.displayName, doctor.specialization, {
+        doctorId: doctor.uid,
         date: selectedDate,
         timeSlot: selectedSlot,
         notes,
